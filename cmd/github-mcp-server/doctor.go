@@ -5,9 +5,9 @@ import (
 	"encoding/json"
 	"fmt"
 	"io"
-	"os"
 	"net/http"
 	"net/url"
+	"os"
 	"sort"
 	"strings"
 	"time"
@@ -24,33 +24,33 @@ type doctorRepoPermissions struct {
 }
 
 type doctorReport struct {
-	AuthMode             string                 `json:"auth_mode"`
-	Host                 string                 `json:"host"`
-	CredentialConfigured bool                   `json:"credential_configured"`
-	CredentialChecked    bool                   `json:"credential_checked"`
-	Authenticated        bool                   `json:"authenticated"`
-	Login                string                 `json:"login,omitempty"`
-	GrantedScopes        []string               `json:"granted_scopes,omitempty"`
-	ScopeHeaderPresent   bool                   `json:"scope_header_present"`
-	RateLimitRemaining   string                 `json:"rate_limit_remaining,omitempty"`
-	InstallationRepositoryCount int              `json:"installation_repository_count,omitempty"`
-	ReadOnly bool `json:"read_only"`
-	LockdownMode bool `json:"lockdown_mode"`
-	EnabledToolsets []string `json:"enabled_toolsets,omitempty"`
-	EnabledTools []string `json:"enabled_tools,omitempty"`
-	ExcludedTools []string `json:"excluded_tools,omitempty"`
-	EnabledFeatures []string `json:"enabled_features,omitempty"`
-	RequestedOAuthScopes []string `json:"requested_oauth_scopes,omitempty"`
-	Repo                 string                 `json:"repo,omitempty"`
-	RepoVisible          bool                   `json:"repo_visible"`
-	RepoPermissions      *doctorRepoPermissions `json:"repo_permissions,omitempty"`
-	Findings             []string               `json:"findings"`
+	AuthMode                    string                 `json:"auth_mode"`
+	Host                        string                 `json:"host"`
+	CredentialConfigured        bool                   `json:"credential_configured"`
+	CredentialChecked           bool                   `json:"credential_checked"`
+	Authenticated               bool                   `json:"authenticated"`
+	Login                       string                 `json:"login,omitempty"`
+	GrantedScopes               []string               `json:"granted_scopes,omitempty"`
+	ScopeHeaderPresent          bool                   `json:"scope_header_present"`
+	RateLimitRemaining          string                 `json:"rate_limit_remaining,omitempty"`
+	InstallationRepositoryCount int                    `json:"installation_repository_count,omitempty"`
+	ReadOnly                    bool                   `json:"read_only"`
+	LockdownMode                bool                   `json:"lockdown_mode"`
+	EnabledToolsets             []string               `json:"enabled_toolsets,omitempty"`
+	EnabledTools                []string               `json:"enabled_tools,omitempty"`
+	ExcludedTools               []string               `json:"excluded_tools,omitempty"`
+	EnabledFeatures             []string               `json:"enabled_features,omitempty"`
+	RequestedOAuthScopes        []string               `json:"requested_oauth_scopes,omitempty"`
+	Repo                        string                 `json:"repo,omitempty"`
+	RepoVisible                 bool                   `json:"repo_visible"`
+	RepoPermissions             *doctorRepoPermissions `json:"repo_permissions,omitempty"`
+	Findings                    []string               `json:"findings"`
 }
 
 var doctorCmd = &cobra.Command{
 	Use:   "doctor",
 	Short: "Diagnose GitHub authentication and repository access",
-	Long: "Inspect configured authentication and, when a non-interactive credential is available, verify it against GitHub. Optionally check repository visibility and permissions with --repo OWNER/NAME. Credentials are never printed. Interactive OAuth tokens are held by the stdio session and cannot be inspected by a separate doctor process.",
+	Long:  "Inspect configured authentication and, when a non-interactive credential is available, verify it against GitHub. Optionally check repository visibility and permissions with --repo OWNER/NAME. Credentials are never printed. Interactive OAuth tokens are held by the stdio session and cannot be inspected by a separate doctor process.",
 	RunE: func(cmd *cobra.Command, _ []string) error {
 		repo, _ := cmd.Flags().GetString("repo")
 		output, _ := cmd.Flags().GetString("output")
@@ -73,11 +73,11 @@ func runDoctor(repo, output string) error {
 	report.ReadOnly = viper.GetBool("read-only")
 	report.LockdownMode = viper.GetBool("lockdown-mode")
 	for key, target := range map[string]*[]string{
-		"toolsets": &report.EnabledToolsets,
-		"tools": &report.EnabledTools,
+		"toolsets":      &report.EnabledToolsets,
+		"tools":         &report.EnabledTools,
 		"exclude_tools": &report.ExcludedTools,
-		"features": &report.EnabledFeatures,
-		"oauth-scopes": &report.RequestedOAuthScopes,
+		"features":      &report.EnabledFeatures,
+		"oauth-scopes":  &report.RequestedOAuthScopes,
 	} {
 		values, err := readDoctorStringSlice(key)
 		if err != nil {
