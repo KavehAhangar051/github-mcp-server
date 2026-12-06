@@ -80,3 +80,27 @@ func TestParseScopeHeaderTrimsAndSortsScopes(t *testing.T) {
 	assert.Equal(t, []string{"read:org", "repo"}, parseScopeHeader(" repo,read:org, ,repo "))
 	assert.Nil(t, parseScopeHeader(""))
 }
+
+func TestCheckGitHubAppAccessUsesInstallationScopedEndpoint(t *testing.T) {
+	mux := http.NewServeMux()
+	mux.HandleFunc("/api/v3/installation/repositories", func(w http.ResponseWriter, _ *http.Request) {
+		_ = json.NewEncoder(w).Encode(map[string]any{"total_count": 17, "repositories": []any{}})
+	})
+	mux.HandleFunc("/api/v3/repos/acme/private", func(w http.ResponseWriter, _ *http.Request) {
+		_ = json.NewEncoder(w).Encode(map[string]any{
+			"permissions": map[string]bool{"admin": false, "push": true, "pull": true},
+		})
+	})
+	server := httptest.NewServer(mux)
+	defer server.Close()
+	baseURL, err := url.Parse(server.URL + "/api/v3/")
+	require.NoError(t, err)
+
+	report, err := checkGitHubAppAccess(context.Background(), server.Client(), baseURL, "installation-token", "acme/private")
+	require.NoError(t, err)
+	assert.True(t, report.Authenticated)
+	assert.Equal(t, 17, report.InstallationRepositoryCount)
+	assert.True(t, report.RepoVisible)
+	require.NotNil(t, report.RepoPermissions)
+	assert.True(t, report.RepoPermissions.Push)
+}
