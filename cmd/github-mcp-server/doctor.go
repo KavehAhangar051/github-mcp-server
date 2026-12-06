@@ -33,6 +33,7 @@ type doctorReport struct {
 	GrantedScopes        []string               `json:"granted_scopes,omitempty"`
 	ScopeHeaderPresent   bool                   `json:"scope_header_present"`
 	RateLimitRemaining   string                 `json:"rate_limit_remaining,omitempty"`
+	InstallationRepositoryCount int              `json:"installation_repository_count,omitempty"`
 	Repo                 string                 `json:"repo,omitempty"`
 	RepoVisible          bool                   `json:"repo_visible"`
 	RepoPermissions      *doctorRepoPermissions `json:"repo_permissions,omitempty"`
@@ -120,7 +121,12 @@ func runDoctor(repo, output string) error {
 		},
 	}
 	report.Host = baseURL.Host
-	checked, err := checkGitHubAccess(context.Background(), client, baseURL, token, report.Repo)
+	var checked doctorReport
+	if report.AuthMode == "github_app" {
+		checked, err = checkGitHubAppAccess(context.Background(), client, baseURL, token, report.Repo)
+	} else {
+		checked, err = checkGitHubAccess(context.Background(), client, baseURL, token, report.Repo)
+	}
 	if err != nil {
 		return err
 	}
@@ -222,6 +228,93 @@ func checkGitHubAccess(ctx context.Context, client *http.Client, baseURL *url.UR
 		report.Findings = append(report.Findings, "Repository is missing or not visible to this credential (HTTP 404).")
 	case http.StatusForbidden:
 		report.Findings = append(report.Findings, "GitHub denied repository access (HTTP 403). Check repository permissions, organization SSO, and organization policies.")
+	default:
+		report.Findings = append(report.Findings, fmt.Sprintf("GitHub repository endpoint returned HTTP %d.", repoResp.StatusCode))
+	}
+	return report, nil
+}
+
+func checkGitHubAppAccess(ctx context.Context, client *http.Client, baseURL *url.URL, token, repo string) (doctorReport, error) {
+	report := doctorReport{
+		Host: baseURL.Host, CredentialConfigured: token != "",
+		CredentialChecked: true, Findings: []string{},
+	}
+	installationURL, err := url.JoinPath(baseURL.String(), "installation", "repositories")
+	if err != nil {
+		return report, fmt.Errorf("build GitHub App installation endpoint: %w", err)
+	}
+	installationURL += "?per_page=1"
+	req, err := http.NewRequestWithContext(ctx, http.MethodGet, installationURL, nil)
+	if err != nil {
+		return report, fmt.Errorf("create GitHub App installation request: %w", err)
+	}
+	req.Header.Set("Authorization", "Bearer "+token)
+	req.Header.Set("Accept", "application/vnd.github+json")
+	req.Header.Set("X-GitHub-Api-Version", "2022-11-28")
+
+	resp, err := client.Do(req)
+	if err != nil {
+		report.Findings = append(report.Findings, "GitHub App installation request failed: "+err.Error())
+		return report, nil
+	}
+	defer resp.Body.Close()
+	switch resp.StatusCode {
+	case http.StatusOK:
+		var result struct {
+			TotalCount int `json:"total_count"`
+		}
+		if err := json.NewDecoder(io.LimitReader(resp.Body, 1<<20)).Decode(&result); err != nil {
+			return report, fmt.Errorf("decode GitHub App installation response: %w", err)
+		}
+		report.Authenticated = true
+		report.InstallationRepositoryCount = result.TotalCount
+	case http.StatusUnauthorized:
+		report.Findings = append(report.Findings, "GitHub rejected the installation credential (HTTP 401).")
+		return report, nil
+	case http.StatusForbidden:
+		report.Findings = append(report.Findings, "GitHub denied the installation repository request (HTTP 403). Check the App installation and its repository permissions.")
+		return report, nil
+	default:
+		report.Findings = append(report.Findings, fmt.Sprintf("GitHub App installation endpoint returned HTTP %d.", resp.StatusCode))
+		return report, nil
+	}
+
+	if repo == "" {
+		return report, nil
+	}
+	parts := strings.Split(repo, "/")
+	if len(parts) != 2 || strings.TrimSpace(parts[0]) == "" || strings.TrimSpace(parts[1]) == "" {
+		return report, fmt.Errorf("invalid repository %q (expected OWNER/NAME)", repo)
+	}
+	repoURL, err := url.JoinPath(baseURL.String(), "repos", parts[0], parts[1])
+	if err != nil {
+		return report, fmt.Errorf("build GitHub repository endpoint: %w", err)
+	}
+	repoReq, err := http.NewRequestWithContext(ctx, http.MethodGet, repoURL, nil)
+	if err != nil {
+		return report, fmt.Errorf("create GitHub repository request: %w", err)
+	}
+	repoReq.Header = req.Header.Clone()
+	repoResp, err := client.Do(repoReq)
+	if err != nil {
+		report.Findings = append(report.Findings, "GitHub repository access request failed: "+err.Error())
+		return report, nil
+	}
+	defer repoResp.Body.Close()
+	switch repoResp.StatusCode {
+	case http.StatusOK:
+		var result struct {
+			Permissions *doctorRepoPermissions `json:"permissions"`
+		}
+		if err := json.NewDecoder(io.LimitReader(repoResp.Body, 1<<20)).Decode(&result); err != nil {
+			return report, fmt.Errorf("decode GitHub repository response: %w", err)
+		}
+		report.RepoVisible = true
+		report.RepoPermissions = result.Permissions
+	case http.StatusNotFound:
+		report.Findings = append(report.Findings, "Repository is missing or not visible to this App installation (HTTP 404).")
+	case http.StatusForbidden:
+		report.Findings = append(report.Findings, "GitHub denied repository access (HTTP 403). Check the App's repository selection and permissions.")
 	default:
 		report.Findings = append(report.Findings, fmt.Sprintf("GitHub repository endpoint returned HTTP %d.", repoResp.StatusCode))
 	}
