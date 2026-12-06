@@ -64,3 +64,29 @@ The endpoint must not be exposed publicly without an explicit deployment securit
 Before building the endpoint, decide and document the deployment's authentication/network boundary. Prefer a private scrape target or an authenticated metrics route. Test concurrent access, bounded cardinality, no secret leakage, shutdown, and streaming behavior.
 
 This candidate is a proposal based on the source audit, not an implemented feature.
+
+
+## Access diagnostics implementation
+
+The `custom/performance` branch now includes a read-only `doctor` command
+(`github-mcp-server doctor`) for separating server-side restrictions from
+GitHub credential and repository access failures.
+
+It reports configured toolsets/tools/exclusions, read-only and lockdown flags,
+enabled features, configured OAuth scopes, and (when a non-interactive
+credential is available) validates GitHub access. PAT and OAuth user-token
+checks use `GET /user`; GitHub App installation tokens use
+`GET /installation/repositories` instead, because installation tokens are
+not interchangeable with user tokens. An optional `--repo OWNER/NAME` checks
+repository visibility and the permission fields returned by GitHub.
+
+The command never prints credentials and never performs writes. It cannot
+inspect a token held inside a separate interactive stdio process, remote
+request headers supplied by an MCP host, or the host application's OAuth
+grant. Those boundaries are documented in [Access diagnostics](access-doctor.md).
+
+Verification limitation: this environment has Go 1.23.2 while the repository
+declares Go 1.27.4. The new Go tests have been committed but have not been
+executed here. The repository's Actions API currently returns zero workflows
+for this fork, so no remote CI result is available to substitute for local
+execution.
