@@ -34,6 +34,13 @@ type doctorReport struct {
 	ScopeHeaderPresent   bool                   `json:"scope_header_present"`
 	RateLimitRemaining   string                 `json:"rate_limit_remaining,omitempty"`
 	InstallationRepositoryCount int              `json:"installation_repository_count,omitempty"`
+	ReadOnly bool `json:"read_only"`
+	LockdownMode bool `json:"lockdown_mode"`
+	EnabledToolsets []string `json:"enabled_toolsets,omitempty"`
+	EnabledTools []string `json:"enabled_tools,omitempty"`
+	ExcludedTools []string `json:"excluded_tools,omitempty"`
+	EnabledFeatures []string `json:"enabled_features,omitempty"`
+	RequestedOAuthScopes []string `json:"requested_oauth_scopes,omitempty"`
 	Repo                 string                 `json:"repo,omitempty"`
 	RepoVisible          bool                   `json:"repo_visible"`
 	RepoPermissions      *doctorRepoPermissions `json:"repo_permissions,omitempty"`
@@ -63,6 +70,21 @@ func runDoctor(repo, output string) error {
 	}
 
 	report := doctorReport{Host: viper.GetString("host"), Findings: []string{}}
+	report.ReadOnly = viper.GetBool("read-only")
+	report.LockdownMode = viper.GetBool("lockdown-mode")
+	for key, target := range map[string]*[]string{
+		"toolsets": &report.EnabledToolsets,
+		"tools": &report.EnabledTools,
+		"exclude_tools": &report.ExcludedTools,
+		"features": &report.EnabledFeatures,
+		"oauth-scopes": &report.RequestedOAuthScopes,
+	} {
+		values, err := readDoctorStringSlice(key)
+		if err != nil {
+			return fmt.Errorf("read %s configuration: %w", key, err)
+		}
+		*target = values
+	}
 	if report.Host == "" {
 		report.Host = "https://github.com"
 	}
@@ -133,6 +155,17 @@ func runDoctor(repo, output string) error {
 	checked.AuthMode = report.AuthMode
 	checked.Host = report.Host
 	return writeDoctorReport(checked, output)
+}
+
+func readDoctorStringSlice(key string) ([]string, error) {
+	if !viper.IsSet(key) {
+		return nil, nil
+	}
+	var values []string
+	if err := viper.UnmarshalKey(key, &values); err != nil {
+		return nil, err
+	}
+	return values, nil
 }
 
 func checkGitHubAccess(ctx context.Context, client *http.Client, baseURL *url.URL, token, repo string) (doctorReport, error) {
