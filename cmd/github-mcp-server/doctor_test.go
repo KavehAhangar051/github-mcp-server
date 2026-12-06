@@ -107,16 +107,16 @@ func TestCheckGitHubAppAccessUsesInstallationScopedEndpoint(t *testing.T) {
 
 func TestMergeDoctorConfigurationPreservesServerRestrictions(t *testing.T) {
 	config := doctorReport{
-		AuthMode: "personal_access_token",
-		Host: "api.github.com",
-		ReadOnly: true,
-		LockdownMode: true,
-		EnabledToolsets: []string{"repos"},
-		EnabledTools: []string{"get_me"},
-		ExcludedTools: []string{"create_issue"},
-		EnabledFeatures: []string{"example"},
+		AuthMode:             "personal_access_token",
+		Host:                 "api.github.com",
+		ReadOnly:             true,
+		LockdownMode:         true,
+		EnabledToolsets:      []string{"repos"},
+		EnabledTools:         []string{"get_me"},
+		ExcludedTools:        []string{"create_issue"},
+		EnabledFeatures:      []string{"example"},
 		RequestedOAuthScopes: []string{"repo"},
-		Repo: "acme/private",
+		Repo:                 "acme/private",
 	}
 	result := mergeDoctorConfiguration(doctorReport{Authenticated: true, Login: "octocat"}, config)
 	assert.True(t, result.Authenticated)
