@@ -368,7 +368,7 @@ func writeDoctorReport(report doctorReport, output string) error {
 		fmt.Fprintf(out, "REST rate-limit remaining: %s\n", report.RateLimitRemaining)
 	}
 	if report.AuthMode == "github_app" {
-		fmt.Fprintf(out, "Installation repositories available: %d\\n", report.InstallationRepositoryCount)
+		fmt.Fprintf(out, "Installation repositories available: %d\n", report.InstallationRepositoryCount)
 	}
 	if report.Repo != "" {
 		fmt.Fprintf(out, "Repository: %s\nVisible: %t\n", report.Repo, report.RepoVisible)
