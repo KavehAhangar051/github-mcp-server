@@ -152,9 +152,22 @@ func runDoctor(repo, output string) error {
 	if err != nil {
 		return err
 	}
-	checked.AuthMode = report.AuthMode
-	checked.Host = report.Host
+	checked = mergeDoctorConfiguration(checked, report)
 	return writeDoctorReport(checked, output)
+}
+
+func mergeDoctorConfiguration(result, config doctorReport) doctorReport {
+	result.AuthMode = config.AuthMode
+	result.Host = config.Host
+	result.ReadOnly = config.ReadOnly
+	result.LockdownMode = config.LockdownMode
+	result.EnabledToolsets = config.EnabledToolsets
+	result.EnabledTools = config.EnabledTools
+	result.ExcludedTools = config.ExcludedTools
+	result.EnabledFeatures = config.EnabledFeatures
+	result.RequestedOAuthScopes = config.RequestedOAuthScopes
+	result.Repo = config.Repo
+	return result
 }
 
 func readDoctorStringSlice(key string) ([]string, error) {
@@ -402,6 +415,15 @@ func writeDoctorReport(report doctorReport, output string) error {
 	}
 	if report.AuthMode == "github_app" {
 		fmt.Fprintf(out, "Installation repositories available: %d\n", report.InstallationRepositoryCount)
+	}
+	fmt.Fprintln(out, "Read-only mode:", report.ReadOnly)
+	fmt.Fprintln(out, "Lockdown mode:", report.LockdownMode)
+	fmt.Fprintln(out, "Enabled toolsets:", strings.Join(report.EnabledToolsets, ", "))
+	fmt.Fprintln(out, "Enabled tools:", strings.Join(report.EnabledTools, ", "))
+	fmt.Fprintln(out, "Excluded tools:", strings.Join(report.ExcludedTools, ", "))
+	fmt.Fprintln(out, "Enabled features:", strings.Join(report.EnabledFeatures, ", "))
+	if len(report.RequestedOAuthScopes) > 0 {
+		fmt.Fprintln(out, "Configured OAuth scopes:", strings.Join(report.RequestedOAuthScopes, ", "))
 	}
 	if report.Repo != "" {
 		fmt.Fprintf(out, "Repository: %s\nVisible: %t\n", report.Repo, report.RepoVisible)

@@ -104,3 +104,29 @@ func TestCheckGitHubAppAccessUsesInstallationScopedEndpoint(t *testing.T) {
 	require.NotNil(t, report.RepoPermissions)
 	assert.True(t, report.RepoPermissions.Push)
 }
+
+func TestMergeDoctorConfigurationPreservesServerRestrictions(t *testing.T) {
+	config := doctorReport{
+		AuthMode: "personal_access_token",
+		Host: "api.github.com",
+		ReadOnly: true,
+		LockdownMode: true,
+		EnabledToolsets: []string{"repos"},
+		EnabledTools: []string{"get_me"},
+		ExcludedTools: []string{"create_issue"},
+		EnabledFeatures: []string{"example"},
+		RequestedOAuthScopes: []string{"repo"},
+		Repo: "acme/private",
+	}
+	result := mergeDoctorConfiguration(doctorReport{Authenticated: true, Login: "octocat"}, config)
+	assert.True(t, result.Authenticated)
+	assert.Equal(t, "octocat", result.Login)
+	assert.True(t, result.ReadOnly)
+	assert.True(t, result.LockdownMode)
+	assert.Equal(t, []string{"repos"}, result.EnabledToolsets)
+	assert.Equal(t, []string{"get_me"}, result.EnabledTools)
+	assert.Equal(t, []string{"create_issue"}, result.ExcludedTools)
+	assert.Equal(t, []string{"example"}, result.EnabledFeatures)
+	assert.Equal(t, []string{"repo"}, result.RequestedOAuthScopes)
+	assert.Equal(t, "acme/private", result.Repo)
+}
