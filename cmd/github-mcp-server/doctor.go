@@ -5,6 +5,7 @@ import (
 	"encoding/json"
 	"fmt"
 	"io"
+	"os"
 	"net/http"
 	"net/url"
 	"sort"
@@ -255,11 +256,11 @@ func parseScopeHeader(value string) []string {
 
 func writeDoctorReport(report doctorReport, output string) error {
 	if output == "json" {
-		encoder := json.NewEncoder(cmdOutputWriter())
+		encoder := json.NewEncoder(os.Stdout)
 		encoder.SetIndent("", "  ")
 		return encoder.Encode(report)
 	}
-	out := cmdOutputWriter()
+	out := os.Stdout
 	fmt.Fprintln(out, "GitHub MCP Server access diagnosis")
 	fmt.Fprintln(out, "===================================")
 	fmt.Fprintf(out, "Host: %s\nAuthentication: %s\nCredential configured: %t\nCredential checked: %t\nAuthenticated: %t\n",
